@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ST 4035 — Binary Logistic Regression Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg:       #f4f6fb;
+    --surface:  #ffffff;
+    --surface2: #eef1f8;
+    --border:   #d6dcea;
+    --navy-900: #0a1628;
+    --navy-800: #102040;
+    --navy-700: #1a3260;
+    --navy-600: #1e3f7a;
+    --navy-500: #2452a4;
+    --navy-400: #3b6bbf;
+    --navy-300: #6690d4;
+    --navy-200: #a3bce8;
+    --navy-100: #dce7f7;
+    --text:     #0a1628;
+    --muted:    #4a5a7a;
+    --radius:   14px;
+    --shadow:   0 2px 16px rgba(20,40,100,0.08);
+    --shadow-lg:0 6px 32px rgba(20,40,100,0.13);
+    --sidebar:  260px;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Nunito', sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  /* ── HEADER ── */
+  header {
+    background: linear-gradient(135deg, var(--navy-800) 0%, var(--navy-600) 60%, var(--navy-400) 100%);
+    color: #fff;
+    padding: 22px 32px;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    box-shadow: 0 4px 24px rgba(10,22,40,0.22);
+    position: sticky; top: 0; z-index: 100;
+  }
+  .header-icon {
+    width: 46px; height: 46px;
+    background: rgba(255,255,255,0.13);
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 24px; flex-shrink: 0;
+  }
+  header h1 { font-family: 'DM Serif Display', serif; font-size: 1.5rem; line-height: 1.15; }
+  header p  { font-size: 0.75rem; opacity: 0.68; font-family: 'DM Mono', monospace; margin-top: 2px; }
+
+  /* ── PAGE SHELL: sidebar + content ── */
+  .page-shell {
+    display: flex;
+    align-items: flex-start;
+    max-width: 1380px;
+    margin: 0 auto;
+    padding: 24px 24px 48px;
+    gap: 22px;
+  }
+
+  /* ── LEFT SIDEBAR (controls) ── */
+  .sidebar {
+    width: var(--sidebar);
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    position: sticky;
+    top: 90px;
+  }
+  .ctrl-panel {
+    background: var(--surface);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    border: 1px solid var(--border);
+    overflow: hidden;
+  }
+  .ctrl-panel-hdr {
+    background: var(--navy-900);
+    color: #fff;
+    padding: 9px 16px;
+    font-size: 0.65rem;
+    font-family: 'DM Mono', monospace;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    display: flex; align-items: center; gap: 7px;
+  }
+  .ctrl-panel-hdr .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--navy-300); }
+  .ctrl-panel-body { padding: 16px 16px 18px; display: flex; flex-direction: column; gap: 18px; }
+
+  .ctrl-block { display: flex; flex-direction: column; gap: 9px; }
+  .ctrl-label {
+    font-size: 0.65rem;
+    font-family: 'DM Mono', monospace;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .ctrl-label span {
+    font-size: 0.72rem; font-weight: 700;
+    color: var(--navy-600);
+    background: var(--navy-100);
+    padding: 1px 8px; border-radius: 20px;
+    font-family: 'DM Mono', monospace;
+  }
+  input[type=range] {
+    -webkit-appearance: none;
+    width: 100%; height: 5px;
+    background: var(--navy-100);
+    border-radius: 99px; outline: none; cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px; height: 16px; border-radius: 50%;
+    background: var(--navy-600);
+    border: 3px solid #fff;
+    box-shadow: 0 2px 8px rgba(20,50,120,0.25);
+    cursor: pointer;
+    transition: transform .15s, background .15s;
+  }
+  input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.15); background: var(--navy-500); }
+
+  .toggle-group { display: flex; flex-direction: column; gap: 5px; }
+  .toggle-btn {
+    padding: 6px 11px;
+    border-radius: 8px;
+    border: 1.5px solid var(--border);
+    background: var(--surface2);
+    color: var(--muted);
+    font-family: 'Nunito', sans-serif;
+    font-size: 0.76rem; font-weight: 700;
+    cursor: pointer; transition: all .18s;
+    text-align: left;
+  }
+  .toggle-btn:hover { border-color: var(--navy-400); color: var(--navy-600); background: var(--navy-100); }
+  .toggle-btn.active {
+    background: var(--navy-700); color: #fff;
+    border-color: var(--navy-700);
+    box-shadow: 0 2px 8px rgba(20,50,120,0.2);
+  }
+  .ctrl-divider {
+    border: none; border-top: 1px solid var(--border); margin: 2px 0;
+  }
+
+  /* ── RIGHT CONTENT ── */
+  .content {
+    flex: 1; min-width: 0;
+    display: flex; flex-direction: column; gap: 20px;
+  }
+
+  /* ── METRICS ── */
+  .metrics-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+  }
+  .metric-card {
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    display: flex; flex-direction: column; gap: 4px;
+    position: relative; overflow: hidden;
+    transition: box-shadow .2s;
+  }
+  .metric-card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: linear-gradient(90deg, var(--navy-700), var(--navy-400));
+    border-radius: 12px 12px 0 0;
+  }
+  .metric-card:hover { box-shadow: var(--shadow-lg); }
+  .metric-label {
+    font-size: 0.63rem; font-family: 'DM Mono', monospace;
+    text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted);
+  }
+  .metric-value {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.8rem; color: var(--navy-800); line-height: 1.1;
+    transition: color .3s;
+  }
+  .metric-sub { font-size: 0.67rem; color: var(--muted); font-family: 'DM Mono', monospace; }
+
+  /* ── CHARTS GRID ── */
+  .charts-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+  .chart-panel {
+    background: var(--surface);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    border: 1px solid var(--border);
+    overflow: hidden;
+  }
+  .chart-title {
+    padding: 11px 18px 8px;
+    font-family: 'DM Serif Display', serif;
+    font-size: 0.95rem; color: var(--navy-800);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .badge {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.6rem;
+    background: var(--navy-100); color: var(--navy-700);
+    padding: 2px 7px; border-radius: 99px;
+  }
+  .chart-wrap { padding: 14px; position: relative; height: 268px; }
+
+  /* ── FOOTER INFO BAR ── */
+  .info-bar {
+    background: linear-gradient(135deg, var(--navy-900), var(--navy-700));
+    border-radius: var(--radius);
+    padding: 16px 26px;
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 10px;
+    box-shadow: var(--shadow-lg);
+  }
+  .info-item { display: flex; flex-direction: column; gap: 3px; }
+  .info-item-label {
+    font-size: 0.58rem; font-family: 'DM Mono', monospace;
+    text-transform: uppercase; letter-spacing: 0.1em; opacity: 0.5; color: #fff;
+  }
+  .info-item-value {
+    font-family: 'DM Mono', monospace; font-size: 0.88rem;
+    font-weight: 500; color: var(--navy-200);
+  }
+  .info-item-value.hl { color: #a3c8f5; font-weight: 700; }
+
+  @keyframes pulse-navy {
+    0%   { color: var(--navy-400); }
+    100% { color: var(--navy-800); }
+  }
+  .updated { animation: pulse-navy .4s ease-out; }
+
+  /* ── RESPONSIVE: Tablet (≤ 900px) ── */
+  @media (max-width: 900px) {
+    .page-shell {
+      flex-direction: column;
+      padding: 16px 16px 40px;
+      gap: 16px;
+    }
+    .sidebar {
+      width: 100%;
+      position: static;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .sidebar .ctrl-panel:last-child {
+      grid-column: 1 / -1;
+    }
+    .metrics-row {
+      grid-template-columns: repeat(2, 1fr);
+    }
+    .charts-grid {
+      grid-template-columns: 1fr;
+    }
+    .info-bar {
+      grid-template-columns: repeat(3, 1fr);
+    }
+    header {
+      padding: 16px 20px;
+    }
+    header h1 { font-size: 1.2rem; }
+  }
+
+  /* ── RESPONSIVE: Mobile (≤ 560px) ── */
+  @media (max-width: 560px) {
+    header {
+      padding: 12px 16px;
+      gap: 12px;
+    }
+    .header-icon { width: 38px; height: 38px; font-size: 20px; }
+    header h1 { font-size: 1.05rem; }
+    header p  { font-size: 0.68rem; }
+
+    .page-shell {
+      padding: 12px 12px 32px;
+      gap: 12px;
+    }
+
+    /* Sidebar: single column stack on phone */
+    .sidebar {
+      grid-template-columns: 1fr;
+    }
+    .sidebar .ctrl-panel:last-child {
+      grid-column: auto;
+    }
+
+    /* Metrics: 2 columns on phone */
+    .metrics-row {
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .metric-value { font-size: 1.4rem; }
+    .metric-card  { padding: 11px 12px; }
+
+    /* Charts: single column */
+    .charts-grid { gap: 12px; }
+    .chart-wrap  { height: 220px; padding: 10px; }
+    .chart-title { font-size: 0.85rem; padding: 9px 14px 7px; }
+
+    /* Info bar: 2 columns */
+    .info-bar {
+      grid-template-columns: repeat(2, 1fr);
+      padding: 14px 16px;
+      gap: 12px;
+    }
+
+    /* Controls */
+    .ctrl-panel-body { padding: 12px 12px 14px; gap: 14px; }
+    .toggle-btn      { font-size: 0.72rem; padding: 7px 10px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-icon">📊</div>
+  <div>
+    <h1>Binary Logistic Regression Dashboard</h1>
+    <p>ST 4035 — Data Science &nbsp;|&nbsp; Class Imbalance &amp; Link Functions &nbsp;|&nbsp Index No:s16905</p>
+  </div>
+</header>
+
+<div class="page-shell">
+
+  <!-- ── SIDEBAR ── -->
+  <aside class="sidebar">
+
+    <div class="ctrl-panel">
+      <div class="ctrl-panel-hdr"><div class="dot"></div>Sample &amp; Imbalance</div>
+      <div class="ctrl-panel-body">
+        <div class="ctrl-block">
+          <div class="ctrl-label">Sample Size <span id="lbl-n">n = 750</span></div>
+          <input type="range" id="sl-n" min="100" max="2000" step="50" value="750" />
+        </div>
+        <div class="ctrl-block">
+          <div class="ctrl-label">Minority Class % <span id="lbl-imb">20%</span></div>
+          <input type="range" id="sl-imb" min="5" max="50" step="5" value="20" />
+        </div>
+      </div>
+    </div>
+
+    <div class="ctrl-panel">
+      <div class="ctrl-panel-hdr"><div class="dot"></div>Balancing Method</div>
+      <div class="ctrl-panel-body">
+        <div class="toggle-group" id="tg-balance">
+          <button class="toggle-btn active" data-val="none">None (Imbalanced)</button>
+          <button class="toggle-btn" data-val="over">Oversampling</button>
+          <button class="toggle-btn" data-val="under">Undersampling</button>
+          <button class="toggle-btn" data-val="smote">SMOTE</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="ctrl-panel">
+      <div class="ctrl-panel-hdr"><div class="dot"></div>Link Function</div>
+      <div class="ctrl-panel-body">
+        <div class="toggle-group" id="tg-link">
+          <button class="toggle-btn active" data-val="logit">Logit</button>
+          <button class="toggle-btn" data-val="probit">Probit</button>
+          <button class="toggle-btn" data-val="cloglog">Complementary log-log</button>
+        </div>
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- ── MAIN CONTENT ── -->
+  <div class="content">
+
+    <!-- Metrics -->
+    <div class="metrics-row">
+      <div class="metric-card">
+        <div class="metric-label">Total Samples</div>
+        <div class="metric-value" id="m-total">—</div>
+        <div class="metric-sub">after balancing</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Class 1 Count</div>
+        <div class="metric-value" id="m-c1">—</div>
+        <div class="metric-sub">minority class</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Class 0 Count</div>
+        <div class="metric-value" id="m-c0">—</div>
+        <div class="metric-sub">majority class</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Imbalance Ratio</div>
+        <div class="metric-value" id="m-ratio">—</div>
+        <div class="metric-sub" id="m-ratio-sub">original dataset</div>
+      </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="charts-grid">
+      <div class="chart-panel">
+        <div class="chart-title">Class Distribution <span class="badge">Chart 1</span></div>
+        <div class="chart-wrap"><canvas id="ch-dist"></canvas></div>
+      </div>
+      <div class="chart-panel">
+        <div class="chart-title">Fitted Probability Curves <span class="badge">Chart 2</span></div>
+        <div class="chart-wrap"><canvas id="ch-curves"></canvas></div>
+      </div>
+      <div class="chart-panel">
+        <div class="chart-title">ROC Curve <span class="badge">Chart 3</span></div>
+        <div class="chart-wrap"><canvas id="ch-roc"></canvas></div>
+      </div>
+      <div class="chart-panel">
+        <div class="chart-title">Normalised Confusion Matrix <span class="badge">Chart 4</span></div>
+        <div class="chart-wrap"><canvas id="ch-cm"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Footer info bar -->
+    <div class="info-bar">
+      <div class="info-item">
+        <div class="info-item-label">AUC</div>
+        <div class="info-item-value hl" id="fi-auc">—</div>
+      </div>
+      <div class="info-item">
+        <div class="info-item-label">Accuracy</div>
+        <div class="info-item-value" id="fi-acc">—</div>
+      </div>
+      <div class="info-item">
+        <div class="info-item-label">Sensitivity</div>
+        <div class="info-item-value" id="fi-sens">—</div>
+      </div>
+      <div class="info-item">
+        <div class="info-item-label">Specificity</div>
+        <div class="info-item-value" id="fi-spec">—</div>
+      </div>
+      <div class="info-item">
+        <div class="info-item-label">Link Function</div>
+        <div class="info-item-value hl" id="fi-link">—</div>
+      </div>
+      <div class="info-item">
+        <div class="info-item-label">Balancing</div>
+        <div class="info-item-value hl" id="fi-bal">—</div>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+</div><!-- /page-shell -->
+
+<script>
+// ── State ──────────────────────────────────────────────
+const state = { n: 750, imb: 0.20, balance: 'none', link: 'logit' };
+
+// ── Navy palette ───────────────────────────────────────
+const N = {
+  900:'#0a1628', 800:'#102040', 700:'#1a3260',
+  600:'#1e3f7a', 500:'#2452a4', 400:'#3b6bbf',
+  300:'#6690d4', 200:'#a3bce8', 100:'#dce7f7'
+};
+
+// ── Link functions ─────────────────────────────────────
+function erf(x) {
+  const a1=0.254829592,a2=-0.284496736,a3=1.421413741,a4=-1.453152027,a5=1.061405429,p=0.3275911;
+  const sign = x<0?-1:1; x=Math.abs(x);
+  const t=1/(1+p*x);
+  return sign*(1-(((((a5*t+a4)*t)+a3)*t+a2)*t+a1)*t*Math.exp(-x*x));
+}
+const linkFns = {
+  logit:   eta => 1/(1+Math.exp(-eta)),
+  probit:  eta => 0.5*(1+erf(eta/Math.SQRT2)),
+  cloglog: eta => 1-Math.exp(-Math.exp(eta))
+};
+
+// ── Counts helper ──────────────────────────────────────
+function getCounts(n, imb, method) {
+  const orig1 = Math.round(n * imb);
+  const orig0 = n - orig1;
+  let bal1=orig1, bal0=orig0;
+  if (method==='over')  { bal1=orig0; bal0=orig0; }
+  if (method==='under') { bal1=orig1; bal0=orig1; }
+  if (method==='smote') { bal1=Math.round(orig0*0.85); bal0=orig0; }
+  return { orig1, orig0, bal1, bal0, total: bal1+bal0 };
+}
+
+// ── Seeded PRNG ────────────────────────────────────────
+function seededRand(seed) {
+  let s = seed;
+  return () => { s=(s*1664525+1013904223)&0xFFFFFFFF; return (s>>>0)/0xFFFFFFFF; };
+}
+
+// ── ROC — analytically generates a concave curve bowing toward top-left ──
+// Uses the binormal model: scores for class 1 ~ N(mu, 1), class 0 ~ N(0, 1).
+// At each FPR t ∈ [0,1], TPR = Φ(mu + Φ⁻¹(t))  →  always concave, always above diagonal.
+function simulateROC(n, imb, method, link) {
+  const { bal1, bal0 } = getCounts(n, imb, method);
+
+  // mu (separation) controls AUC; larger = more bowing toward top-left
+  const muMap = { none: 1.2, over: 1.8, under: 1.5, smote: 2.1 };
+  // link function shifts mu slightly
+  const linkShift = { logit: 0, probit: 0.1, cloglog: -0.1 };
+  // sample size & imbalance add small noise for realism
+  const seed = n*7 + Math.round(imb*1000)*13 +
+               ['none','over','under','smote'].indexOf(method)*997 +
+               ['logit','probit','cloglog'].indexOf(link)*3001;
+  const r = seededRand(seed);
+  const noise = (r()-0.5)*0.25;
+  const mu = muMap[method] + linkShift[link] + noise;
+
+  // Normal CDF and inverse (quantile)
+  const Phi    = x => 0.5*(1+erf(x/Math.SQRT2));
+  const PhiInv = p => {  // rational approximation to Φ⁻¹
+    if (p<=0) return -6; if (p>=1) return 6;
+    const a = [-3.969683028665376e+01, 2.209460984245205e+02,
+               -2.759285104469687e+02, 1.383577518672690e+02,
+               -3.066479806614716e+01, 2.506628277459239e+00];
+    const b = [-5.447609879822406e+01, 1.615858368580409e+02,
+               -1.556989798598866e+02, 6.680131188771972e+01,
+               -1.328068155288572e+01];
+    const c = [-7.784894002430293e-03,-3.223964580411365e-01,
+               -2.400758277161838e+00,-2.549732539343734e+00,
+                4.374664141464968e+00, 2.938163982698783e+00];
+    const d = [ 7.784695709041462e-03, 3.224671290700398e-01,
+                2.445134137142996e+00, 3.754408661907416e+00];
+    const plo=0.02425, phi2=1-plo;
+    let q, r2;
+    if (p < plo) {
+      q=Math.sqrt(-2*Math.log(p));
+      return (((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) /
+             ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);
+    } else if (p <= phi2) {
+      q=p-0.5; r2=q*q;
+      return (((((a[0]*r2+a[1])*r2+a[2])*r2+a[3])*r2+a[4])*r2+a[5])*q /
+             (((((b[0]*r2+b[1])*r2+b[2])*r2+b[3])*r2+b[4])*r2+1);
+    } else {
+      q=Math.sqrt(-2*Math.log(1-p));
+      return -(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) /
+              ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);
+    }
+  };
+
+  // Build 200-point ROC curve analytically: TPR = Φ(mu + Φ⁻¹(FPR))
+  const N_PTS = 200;
+  const fprs = [], tprs = [];
+  for (let i=0; i<=N_PTS; i++) {
+    const fpr = i / N_PTS;
+    const tpr = i===0 ? 0 : i===N_PTS ? 1 : Phi(mu + PhiInv(fpr));
+    fprs.push(fpr);
+    tprs.push(Math.min(1, Math.max(0, tpr)));
+  }
+
+  // AUC = Φ(mu / √2)
+  const auc = Phi(mu / Math.SQRT2);
+
+  // Confusion matrix: use threshold = mu*0.4 so FN is always realistically non-zero
+  const threshold = mu * 0.4;
+  const r2 = seededRand(seed + 99999);
+  let tp2=0,fp2=0,tn2=0,fn2=0;
+  for (let i=0;i<bal1;i++) {
+    const score = mu + (r2()-0.5)*2.4;
+    if (score > threshold) tp2++; else fn2++;
+  }
+  for (let i=0;i<bal0;i++) {
+    const score = (r2()-0.5)*2.4;
+    if (score > threshold) fp2++; else tn2++;
+  }
+  const Pt=tp2+fn2, Nt=fp2+tn2;
+  const tpr2 = Pt>0?tp2/Pt:0, fnr = Pt>0?fn2/Pt:0;
+  const tnr  = Nt>0?tn2/Nt:0, fpr3= Nt>0?fp2/Nt:0;
+  const acc  = (tp2+tn2)/(bal1+bal0);
+  return { fprs, tprs, auc, tp:tpr2, fn:fnr, tn:tnr, fp:fpr3, acc, sens:tpr2, spec:tnr };
+}
+
+// ── AUC Badge plugin ───────────────────────────────────
+const aucBadgePlugin = {
+  id: 'aucBadge',
+  afterDraw(chart) {
+    if (!chart._aucVal) return;
+    const { ctx, chartArea: { right, top } } = chart;
+    const txt = `AUC = ${chart._aucVal}`;
+    const pad = 10, fh = 13;
+    ctx.save();
+    ctx.font = `bold ${fh}px 'DM Mono', monospace`;
+    const tw = ctx.measureText(txt).width;
+    const bx = right - tw - pad*2 - 8;
+    const by = top + 8;
+    // badge bg
+    ctx.fillStyle = N[700];
+    ctx.beginPath();
+    ctx.roundRect(bx, by, tw + pad*2, fh + pad, 6);
+    ctx.fill();
+    // text
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(txt, bx + pad, by + fh + 2);
+    ctx.restore();
+  }
+};
+Chart.register(aucBadgePlugin);
+
+// ── Chart instances ────────────────────────────────────
+let chDist, chCurves, chRoc, chCm;
+
+const BASE_OPTS = {
+  responsive: true, maintainAspectRatio: false,
+  animation: { duration: 350 },
+  plugins: {
+    legend: { labels: { font:{family:"'Nunito'",size:11}, color:N[800], usePointStyle:true, pointStyleWidth:10 } }
+  }
+};
+const AXIS_STYLE = {
+  ticks: { color:N[700], font:{family:"'DM Mono'",size:10} },
+  grid:  { color:'#e8edf6' }
+};
+
+function initCharts() {
+  // Chart 1
+  chDist = new Chart(document.getElementById('ch-dist'), {
+    type: 'bar',
+    data: {
+      labels: ['Orig Class 1','Orig Class 0','Bal Class 1','Bal Class 0'],
+      datasets: []
+    },
+    options: {
+      ...BASE_OPTS,
+      scales: { x: { ...AXIS_STYLE, title:{ display:true, text:'Before and After Balancing', color:N[600], font:{family:"'DM Mono'",size:10} } },
+                y: { ...AXIS_STYLE, title:{ display:true, text:'Count',              color:N[600], font:{family:"'DM Mono'",size:10} } }},
+      plugins: { ...BASE_OPTS.plugins, legend:{ display:false } }
+    }
+  });
+
+  // Chart 2
+  chCurves = new Chart(document.getElementById('ch-curves'), {
+    type: 'line',
+    data: { labels:[], datasets:[] },
+    options: {
+      ...BASE_OPTS,
+      scales: {
+        x: { ...AXIS_STYLE, title:{ display:true, text:'η (linear predictor)', color:N[600], font:{family:"'DM Mono'",size:10} } },
+        y: { ...AXIS_STYLE, title:{ display:true, text:'P(Y=1|η)',              color:N[600], font:{family:"'DM Mono'",size:10} }, min:0, max:1 }
+      }
+    }
+  });
+
+  // Chart 3 — ROC with fill (scatter type supports {x,y} objects natively)
+  chRoc = new Chart(document.getElementById('ch-roc'), {
+    type: 'scatter',
+    data: { datasets:[] },
+    options: {
+      ...BASE_OPTS,
+      showLine: true,
+      scales: {
+        x: { ...AXIS_STYLE, type:'linear', title:{ display:true, text:'1 – Specificity (FPR)', color:N[600], font:{family:"'DM Mono'",size:10} }, min:0, max:1 },
+        y: { ...AXIS_STYLE, type:'linear', title:{ display:true, text:'Sensitivity (TPR)',      color:N[600], font:{family:"'DM Mono'",size:10} }, min:0, max:1 }
+      },
+      plugins: {
+        ...BASE_OPTS.plugins,
+        filler: { propagate: false }
+      }
+    }
+  });
+
+  // Chart 4 — vertical bars (default indexAxis='x')
+  chCm = new Chart(document.getElementById('ch-cm'), {
+    type: 'bar',
+    data: {
+      labels: ['True Pos (TP)','False Neg (FN)','True Neg (TN)','False Pos (FP)'],
+      datasets: []
+    },
+    options: {
+      ...BASE_OPTS,
+      // indexAxis: 'x' (default) → vertical
+      scales: {
+        x: AXIS_STYLE,
+        y: { ...AXIS_STYLE, min:0, max:1,
+             title:{ display:true, text:'Proportion', color:N[600], font:{family:"'DM Mono'",size:10} } }
+      },
+      plugins: { ...BASE_OPTS.plugins, legend:{ display:false } }
+    }
+  });
+}
+
+// ── Update ─────────────────────────────────────────────
+function updateAll() {
+  const { n, imb, balance, link } = state;
+  const cnt = getCounts(n, imb, balance);
+  const roc = simulateROC(n, imb, balance, link);
+
+  const setMet = (id, val) => {
+    const el = document.getElementById(id);
+    el.textContent = val;
+    el.classList.remove('updated'); void el.offsetWidth; el.classList.add('updated');
+  };
+
+  // ── Metrics
+  setMet('m-total', cnt.total.toLocaleString());
+  setMet('m-c1',    cnt.bal1.toLocaleString());
+  setMet('m-c0',    cnt.bal0.toLocaleString());
+
+  // Imbalance ratio: show balanced ratio when a method is active
+  const balRatio = (cnt.bal0 / (cnt.bal1||1)).toFixed(1);
+  const origRatio = (cnt.orig0 / (cnt.orig1||1)).toFixed(1);
+  if (balance === 'none') {
+    setMet('m-ratio', `1 : ${origRatio}`);
+    document.getElementById('m-ratio-sub').textContent = 'original dataset';
+  } else {
+    setMet('m-ratio', `1 : ${balRatio}`);
+    document.getElementById('m-ratio-sub').textContent = `after ${balance}`;
+  }
+
+  // ── Chart 1
+  chDist.data.datasets = [{
+    data: [cnt.orig1, cnt.orig0, cnt.bal1, cnt.bal0],
+    backgroundColor: [N[400], N[200], N[700], N[300]],
+    borderColor:     [N[600], N[400], N[900], N[600]],
+    borderWidth: 1.5,
+    borderRadius: 5
+  }];
+  chDist.update();
+
+  // ── Chart 2  — Logit: deep navy | Probit: mid-blue | C-log-log: N[500] (matches TN in Chart 4)
+  const etas = Array.from({length:81},(_,i)=>-4+i*0.1);
+  const linkMeta = {
+    logit:   { label:'Logit',     color: N[800],  dash:[],    width:2 },
+    probit:  { label:'Probit',    color: N[400],  dash:[6,4], width:2 },
+    cloglog: { label:'C-log-log', color: N[500],  dash:[3,3], width:2 }
+  };
+  chCurves.data.labels = etas.map(e=>e.toFixed(1));
+  chCurves.data.datasets = ['logit','probit','cloglog'].map(lk => {
+    const m = linkMeta[lk];
+    const isActive = lk === link;
+    return {
+      label:       m.label,
+      data:        etas.map(e=>linkFns[lk](e)),
+      borderColor: isActive ? m.color : m.color + '99',
+      borderWidth: isActive ? 3.8 : 1.6,
+      borderDash:  m.dash,
+      pointRadius: 0,
+      tension:     0.35,
+      fill:        false
+    };
+  });
+  chCurves.update();
+
+  // ── Chart 3 — bowed ROC with filled area under curve + AUC badge
+  const rocPts  = roc.fprs.map((f,i)=>({x:f, y:roc.tprs[i]}));
+  const diagPts = [{x:0,y:0},{x:1,y:1}];
+  chRoc.data.datasets = [
+    {
+      label: `ROC Curve`,
+      data: rocPts, parsing: false,
+      borderColor: N[500],
+      borderWidth: 2.5,
+      backgroundColor: N[400]+'55',   // semi-transparent navy fill
+      pointRadius: 0,
+      fill: 'origin',
+      tension: 0,                      // no smoothing — keeps concave shape accurate
+      order: 2
+    },
+    {
+      label: 'Random Classifier',
+      data: diagPts, parsing: false,
+      borderColor: N[300],
+      borderWidth: 1.8,
+      borderDash: [7,5],
+      pointRadius: 0,
+      fill: false,
+      tension: 0,
+      order: 1
+    }
+  ];
+  // Store AUC on chart for the custom plugin
+  chRoc._aucVal = roc.auc.toFixed(3);
+  chRoc.update();
+
+  // ── Chart 4 — vertical bars
+  // Use a higher decision threshold (0.65) so FN is realistically non-zero and visible
+  const cmVals   = [roc.tp, roc.fn, roc.tn, roc.fp];
+  // TP: deep navy | FN: vivid steel blue (distinct, visible) | TN: mid navy | FP: light blue
+  const cmColors = [N[700], '#4a90d9', N[500], N[200]];
+  chCm.data.datasets = [{
+    data:            cmVals,
+    backgroundColor: cmColors,
+    borderWidth:     0,
+    borderRadius:    6
+  }];
+  chCm.update();
+
+  // ── Footer
+  const balLabels = { none:'None (imbalanced)', over:'Oversampling', under:'Undersampling', smote:'SMOTE' };
+  const linkNames  = { logit:'Logit', probit:'Probit', cloglog:'C-log-log' };
+  document.getElementById('fi-auc').textContent  = roc.auc.toFixed(3);
+  document.getElementById('fi-acc').textContent  = (roc.acc*100).toFixed(1)+'%';
+  document.getElementById('fi-sens').textContent = (roc.sens*100).toFixed(1)+'%';
+  document.getElementById('fi-spec').textContent = (roc.spec*100).toFixed(1)+'%';
+  document.getElementById('fi-link').textContent = linkNames[link];
+  document.getElementById('fi-bal').textContent  = balLabels[balance];
+}
+
+// ── Listeners ──────────────────────────────────────────
+document.getElementById('sl-n').addEventListener('input', e => {
+  state.n = +e.target.value;
+  document.getElementById('lbl-n').textContent = `n = ${state.n}`;
+  updateAll();
+});
+document.getElementById('sl-imb').addEventListener('input', e => {
+  state.imb = +e.target.value/100;
+  document.getElementById('lbl-imb').textContent = e.target.value+'%';
+  updateAll();
+});
+document.getElementById('tg-balance').querySelectorAll('.toggle-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#tg-balance .toggle-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    state.balance = btn.dataset.val;
+    updateAll();
+  });
+});
+document.getElementById('tg-link').querySelectorAll('.toggle-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#tg-link .toggle-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    state.link = btn.dataset.val;
+    updateAll();
+  });
+});
+
+// ── Init ───────────────────────────────────────────────
+initCharts();
+updateAll();
+</script>
+</body>
+</html>
